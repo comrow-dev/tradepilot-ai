@@ -1,30 +1,23 @@
-TradePilot AI – Agent Network / Mission Control (säkerhetskontrollerad v2)
+TRADEPILOT AI – MISSION CONTROL FAS 1
 
-Detta kopplar aktivitetsstatus till verkliga steg i befintliga scannerkoden.
-Det skapar INTE åtta fristående autonoma LLM-agenter.
-Statusminnet är processlokalt och nollställs vid omstart.
+Filer:
+- backend/agent_runtime.py
+- apply_mission_control.py
 
-INSTALLATION I GITHUB CODESPACES
-1. Packa upp ZIP-filen på din dator.
-2. Ladda upp agent_runtime.py och apply_agent_network_patch.py till projektets ROTMAPP
-   (samma nivå som mapparna backend/ och frontend/).
-3. Öppna terminalen i Codespaces och kontrollera att du står i projektets rotmapp.
-4. Kör: python apply_agent_network_patch.py
-5. Kör: python -m compileall backend
-6. Om båda stegen lyckas, granska Source Control och pusha ändringarna.
+Installera:
+1. Packa upp ZIP i projektroten (där mappen backend finns).
+2. Kontrollera att agent_runtime.py ligger i backend/.
+3. Kör: python apply_mission_control.py
+4. Kontrollera ändringarna och pusha till GitHub.
+5. Efter Render-deploy: testa /api/agents, /api/activity och /api/scan.
 
-SÄKERHET
-- Skriptet gör en förkontroll av flera viktiga kodankare innan ändringar påbörjas.
-- Varje kodersättning kräver exakt en träff.
-- Befintliga main.py, pipeline.py, app.js och index.html säkerhetskopieras med suffix
-  .before-agent-network.bak innan de skrivs.
-- Om skriptet avbryter, forcera inte ändringen. Skicka felmeddelandet.
-- Det här är inte en fullständig transaktionell databaslik rollback. Om ett oväntat
-  filsystemsfel inträffar mitt under skrivningen kan manuellt återställande från
-  säkerhetskopior behövas.
+Detta ersätter simulerade agentstatusar och exempelposter med händelser från
+verkliga milstolpar i den befintliga scannerpipen. En parallell scan avvisas.
 
-BEGRÄNSNINGAR
-- Låsning och status delas bara inom en backend-process. Vid flera Render-workers
-  eller instanser behövs delad lagring/låsning, exempelvis Redis eller databas.
-- Frontend hämtar status var tredje sekund medan sidan är öppen.
-- Patchen ändrar inte aktieuniversum, datakällor eller TradePilot Score.
+Begränsningar:
+- Det här är status för verkliga pipeline-steg, inte åtta fristående AI-modeller.
+- Tillståndet ligger i processminnet och delas inte mellan flera workers/instanser.
+- Ingen ny API-nyckel eller betald datakälla krävs.
+- Installationsskriptet gör först exakta ankarkontroller och AST-kontroll.
+  Om något ankare inte matchar avbryter det innan källfiler skrivs.
+- Backup av main.py och pipeline.py skapas vid installation.
