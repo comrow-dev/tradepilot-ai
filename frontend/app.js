@@ -1,4 +1,5 @@
 const $ = id => document.getElementById(id);
+const API_BASE = "https://tradepilot-ai-uykw.onrender.com";
 let busy = false;
 
 function fmt(n, d=2){ return Number(n||0).toFixed(d); }
@@ -75,12 +76,12 @@ function activityRow(x){
 }
 
 async function loadAgents(){
-  const d = await (await fetch("/api/agents")).json();
+  const d = await (await fetch(API_BASE + "/api/agents")).json();
   if(d.ok) $("agents").innerHTML = d.agents.map(agentCard).join("");
 }
 
 async function loadActivity(){
-  const d = await (await fetch("/api/activity")).json();
+  const d = await (await fetch(API_BASE + "/api/activity")).json();
   if(d.ok) $("activity").innerHTML = d.items.map(activityRow).join("");
 }
 
@@ -102,7 +103,7 @@ async function scan(){
   $("progressBar").style.width = "20%";
   $("progressText").textContent = "20%";
   try{
-    const d = await (await fetch("/api/scan?"+scanParams())).json();
+    const d = await (await fetch(API_BASE + "/api/scan?"+scanParams())).json();
     if(!d.ok){
       $("message").innerHTML = `<span class="error">${d.error}</span>`;
       $("results").innerHTML = "";
@@ -132,7 +133,7 @@ async function scan(){
 
 async function health(){
   try{
-    const d = await (await fetch("/api/health")).json();
+    const d = await (await fetch(API_BASE + "/api/health")).json();
     $("status").textContent = d.market_data ? "LIVE" : "API KEY SAKNAS";
     $("sideStatus").textContent = d.market_data ? "Market data online" : "API key saknas";
     $("dataState").textContent = d.market_data ? "LIVE" : "—";
@@ -149,7 +150,7 @@ $("askBtn").onclick = async()=>{
   if(!q) return;
   $("answer").textContent = "ATLAS analyserar…";
   try{
-    const d = await (await fetch("/api/ask?question="+encodeURIComponent(q),{method:"POST"})).json();
+    const d = await (await fetch(API_BASE + "/api/ask?question="+encodeURIComponent(q),{method:"POST"})).json();
     $("answer").textContent = d.answer || "Inget svar.";
   }catch(e){ $("answer").textContent = "AI-fel: "+e.message; }
 };
