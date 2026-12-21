@@ -152,6 +152,16 @@ $("askBtn").onclick = async()=>{
   try{
     const d = await (await fetch(API_BASE + "/api/ask?question="+encodeURIComponent(q),{method:"POST"})).json();
     $("answer").textContent = d.answer || "Inget svar.";
+    const answerText = d.answer || "Inget svar.";
+    const reviewText = d.review
+  ? (typeof d.review === "string"
+      ? d.review
+      : JSON.stringify(d.review, null, 2))
+  : "Claude-granskning saknas.";
+
+$("answer").textContent =
+  "🧠 ATLAS / OpenAI:\n" + answerText +
+  "\n\n🔍 CLAUDE REVIEW:\n" + reviewText;
   }catch(e){ $("answer").textContent = "AI-fel: "+e.message; }
 };
 
