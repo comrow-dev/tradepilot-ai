@@ -19,6 +19,7 @@ from backend.engine.influencer import (
     discover_explicit_tickers,
 )
 from backend.engine.socialapis_facebook import discover_facebook_tickers
+from backend.engine.catalyst_intelligence import build_catalyst_intelligence
 
 
 # TradePilot ska i första hand leta efter mindre bolag och nya katalysatorer.
@@ -240,6 +241,18 @@ def candidate(
         insider = []
 
     try:
+        catalyst_intelligence = build_catalyst_intelligence(
+            symbol, profile.get("name") or symbol, insider
+        )
+    except Exception as exc:
+        catalyst_intelligence = {
+            "symbol": symbol,
+            "insider": {"status": "error", "purchase_count": 0, "sale_count": 0, "purchases": [], "sales": []},
+            "government_contracts": {"status": "error", "count": 0, "items": [], "error": type(exc).__name__},
+            "political_trading": {"status": "not_configured", "count": 0, "items": []},
+        }
+
+    try:
         dt = get_daytrading_signal(symbol, profile.get("name"))
     except Exception:
         dt = {}
@@ -299,6 +312,7 @@ def candidate(
         "catalysts": news,
         "analyst_trends": rec,
         "insider": insider,
+        "catalyst_intelligence": catalyst_intelligence,
         "daytrading": dt,
         "influencer": influencer,
         "intelligence": intelligence,
@@ -313,7 +327,7 @@ def candidate(
     for key in [
         "symbol", "company_name", "market_cap_m", "price", "change_pct", "volume",
         "technical", "timeframes", "fundamentals", "catalysts",
-        "analyst_trends", "insider", "daytrading", "influencer",
+        "analyst_trends", "insider", "catalyst_intelligence", "daytrading", "influencer",
         "intelligence", "detected_at",
     ]:
         result[key] = c[key]
