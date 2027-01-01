@@ -12,6 +12,7 @@ def score_candidate(c):
     news = c.get("catalysts", [])
     dt = c.get("daytrading", {})
     influencer = c.get("influencer", {})
+    catalyst_intelligence = c.get("catalyst_intelligence", {})
 
     pts = 0
     reasons = []
@@ -157,6 +158,18 @@ def score_candidate(c):
     if roe > 10:
         pts += 5
         reasons.append("positiv ROE")
+
+    # Verified catalyst intelligence. Keep weights modest; never score unconfigured political data.
+    insider_data = catalyst_intelligence.get("insider", {}) if isinstance(catalyst_intelligence, dict) else {}
+    if insider_data.get("verified_open_market_purchase"):
+        purchase_count = int(n(insider_data.get("purchase_count"), 0))
+        pts += min(6, 3 + max(0, purchase_count - 1))
+        reasons.append(f"{purchase_count} verifierat(e) öppna insiderköp senaste 90 dagarna")
+
+    contract_data = catalyst_intelligence.get("government_contracts", {}) if isinstance(catalyst_intelligence, dict) else {}
+    if contract_data.get("status") == "ok" and n(contract_data.get("count"), 0) > 0:
+        pts += 3
+        reasons.append("matchande amerikanskt myndighetskontrakt hittat (USAspending)")
 
     # Public influencer / web signal.
     influencer_sentiment = n(
@@ -327,6 +340,9 @@ def score_candidate(c):
             "influencer_sentiment": round(influencer_sentiment, 3),
             "influencer_mentions": influencer_mentions,
             "influencer_sources": influencer_sources,
+            "insider_purchase_count_90d": int(n(insider_data.get("purchase_count"), 0)),
+            "government_contract_count": int(n(contract_data.get("count"), 0)),
+            "political_monitor_status": (catalyst_intelligence.get("political_trading") or {}).get("status", "not_configured"),
             "positive_confirmations": positive_confirmations,
         },
     }
