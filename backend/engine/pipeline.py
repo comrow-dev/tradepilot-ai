@@ -19,7 +19,6 @@ from backend.engine.influencer import (
     discover_explicit_tickers,
 )
 from backend.engine.socialapis_facebook import discover_facebook_tickers
-from backend.engine.catalyst_intelligence import build_catalyst_intelligence
 
 
 # TradePilot ska i första hand leta efter mindre bolag och nya katalysatorer.
@@ -37,7 +36,12 @@ MIN_MARKET_CAP_M = float(os.getenv("TRADEPILOT_SCAN_MIN_MARKET_CAP_M", "2"))
 MAX_MARKET_CAP_M = float(os.getenv("TRADEPILOT_SCAN_MAX_MARKET_CAP_M", "250"))
 MIN_PRICE = float(os.getenv("TRADEPILOT_SCAN_MIN_PRICE", "0.50"))
 MAX_PRICE = float(os.getenv("TRADEPILOT_SCAN_MAX_PRICE", "50"))
-DEEP_LIMIT = int(os.getenv("TRADEPILOT_DEEP_LIMIT", "10"))
+# Analyze enough validated candidates to avoid a three-stock bottleneck.
+# Keep a safe floor of 15 and cap at 25; Render may still tune this upward.
+try:
+    DEEP_LIMIT = max(15, min(int(os.getenv("TRADEPILOT_DEEP_LIMIT", "15")), 25))
+except (TypeError, ValueError):
+    DEEP_LIMIT = 15
 DISCOVERY_LIMIT = int(os.getenv("TRADEPILOT_DISCOVERY_LIMIT", "30"))
 MAX_VOLUME_AGE_DAYS = 5
 
@@ -241,18 +245,6 @@ def candidate(
         insider = []
 
     try:
-        catalyst_intelligence = build_catalyst_intelligence(
-            symbol, profile.get("name") or symbol, insider
-        )
-    except Exception as exc:
-        catalyst_intelligence = {
-            "symbol": symbol,
-            "insider": {"status": "error", "purchase_count": 0, "sale_count": 0, "purchases": [], "sales": []},
-            "government_contracts": {"status": "error", "count": 0, "items": [], "error": type(exc).__name__},
-            "political_trading": {"status": "not_configured", "count": 0, "items": []},
-        }
-
-    try:
         dt = get_daytrading_signal(symbol, profile.get("name"))
     except Exception:
         dt = {}
@@ -312,7 +304,6 @@ def candidate(
         "catalysts": news,
         "analyst_trends": rec,
         "insider": insider,
-        "catalyst_intelligence": catalyst_intelligence,
         "daytrading": dt,
         "influencer": influencer,
         "intelligence": intelligence,
@@ -327,7 +318,7 @@ def candidate(
     for key in [
         "symbol", "company_name", "market_cap_m", "price", "change_pct", "volume",
         "technical", "timeframes", "fundamentals", "catalysts",
-        "analyst_trends", "insider", "catalyst_intelligence", "daytrading", "influencer",
+        "analyst_trends", "insider", "daytrading", "influencer",
         "intelligence", "detected_at",
     ]:
         result[key] = c[key]
@@ -389,7 +380,7 @@ def scan_market(limit=25, universe_limit=None):
     hard-coded ticker.
     """
     limit = max(1, min(int(limit), 50))
-    deep_limit = max(3, min(DEEP_LIMIT, 25))
+    deep_limit = max(15, min(DEEP_LIMIT, 25))
 
     symbols_env = os.getenv("TRADEPILOT_SCAN_SYMBOLS", "").strip()
     if symbols_env:
