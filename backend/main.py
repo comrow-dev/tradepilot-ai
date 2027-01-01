@@ -99,7 +99,7 @@ def start_scan_if_due():
         return dict(scan_state)
 
 @app.get("/api/scan")
-def scan(limit: int = Query(25, ge=5, le=50), min_price: float = Query(.5, ge=0), max_price: float = Query(50, ge=0), min_market_cap_m: float = Query(2, ge=0), max_market_cap_m: float = Query(250, ge=0), min_score: int = Query(60, ge=0, le=100)):
+def scan(limit: int = Query(25, ge=5, le=50), min_price: float = Query(.5, ge=0), max_price: float = Query(50, ge=0), min_market_cap_m: float = Query(2, ge=0), max_market_cap_m: float = Query(250, ge=0), min_score: int = Query(45, ge=0, le=100)):
     state = start_scan_if_due()
     if state["data"] is None:
         if state["running"]:
@@ -117,6 +117,13 @@ def scan(limit: int = Query(25, ge=5, le=50), min_price: float = Query(.5, ge=0)
     data["results"] = filtered[:limit]
     data["count"] = len(data["results"])
     data["timestamp"] = data.get("scanned_at") or datetime.now(timezone.utc).isoformat()
+    data["scan_diagnostics"] = {
+        "deep_analyzed": (data.get("discovery") or {}).get("deep_analyzed", len(data.get("results", []))),
+        "score_threshold": min_score,
+        "returned_after_filters": len(data["results"]),
+        "pipeline_deep_limit": (data.get("filters") or {}).get("deep_limit"),
+        "small_cap_candidates": (data.get("discovery") or {}).get("small_cap_candidates"),
+    }
     return data
 
 @app.get("/api/quote/{symbol}")
