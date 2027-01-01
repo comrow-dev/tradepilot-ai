@@ -10,6 +10,19 @@ function fmt(n, d=2){
 }
 function safeText(value){ return String(value ?? ""); }
 
+// Visuell styrkemätare. Använder endast den befintliga score som API:t redan skickar.
+function scoreMeter(rawScore){
+  const n = Number(rawScore);
+  const score = Number.isFinite(n) ? Math.max(0, Math.min(100, n)) : 0;
+  const level = score >= 80 ? "Mycket stark" : score >= 60 ? "Stark" : score >= 40 ? "Medel" : "Svag";
+  const color = score >= 80 ? "#55dfc2" : score >= 60 ? "#8bdc86" : score >= 40 ? "#e9bd62" : "#e47d7d";
+  return `<div class="score-meter" role="meter" aria-label="Signalstyrka ${Math.round(score)} av 100" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(score)}">
+    <div class="score-meter-label"><span>Signalstyrka · ${level}</span><b>${Math.round(score)}%</b></div>
+    <div class="score-meter-track"><span style="width:${score}%;background:${color}"></span></div>
+  </div>`;
+}
+
+
 function agentCard(a){
   const load = Math.min(100, Number(a.load||0)*10);
   return `<div class="agent-card"><div class="agent-line">
@@ -30,6 +43,7 @@ function opportunity(x){
   return `<article class="op-card"><div class="op-top">
     <div><div class="sym">${safeText(x.symbol || "—")}</div><div class="name">${safeText(x.company_name||x.name||"")}</div></div>
     <div class="score">${fmt(x.score,0)}<small>/100</small></div></div>
+    ${scoreMeter(x.score)}
     <div class="price">$${fmt(x.price)} <span class="${cls}">${Number.isFinite(change)?(change>=0?"+":"")+fmt(change)+"%":"—"}</span></div>
     <div class="chips"><span class="chip">${infText}</span>${chips}</div>
     <div class="plan"><div><span>ENTRY</span><b>$${fmt(plan.entry)}</b></div>
