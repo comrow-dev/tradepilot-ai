@@ -4,7 +4,7 @@ let busy = false;
 let retryTimer = null;
 let lastResults = [];
 function retryScan(ms){ clearTimeout(retryTimer); retryTimer = setTimeout(scan, ms); }
-function fmt(n,d=2){ const v=Number(n); return Number.isFinite(v)?v.toFixed(d):"—"; }
+function fmt(n,d=2){ if(n===null||n===undefined||n==="") return "—"; const v=Number(n); return Number.isFinite(v)?v.toFixed(d):"—"; }
 function safeText(v){ return String(v ?? "").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c])); }
 function pct(v){ const n=Math.max(0,Math.min(100,Number(v)||0)); return n; }
 function scoreTone(n){ return Number(n)>=75?"strong":Number(n)>=60?"medium":"weak"; }
@@ -37,19 +37,21 @@ function opportunity(x){
   const change=Number(x.change_pct), cls=Number.isFinite(change)&&change>=0?"up":"down";
   const score=pct(x.score), plan=x.trade_plan||{}, inf=x.influencer||{};
   const chips=(Array.isArray(x.reasons)?x.reasons:[]).slice(0,5).map(r=>`<span class="chip">${safeText(r)}</span>`).join("");
-  const vol=x.rvol??x.rvol20??x.relative_volume;
-  const rsi=x.rsi14??x.rsi;
+  const tech=x.technical||x.timeframes?.D||{};
+  const vol=tech.rvol20??x.rvol??x.rvol20??x.analysis?.rvol;
+  const rsi=tech.rsi14??x.rsi14??x.rsi??x.analysis?.rsi14;
+  const planValid=[plan.entry,plan.stop_loss,plan.target_1,plan.risk_reward].every(v=>v!==null&&v!==undefined&&Number.isFinite(Number(v)));
   return `<article class="op-card"><div class="op-top"><div><div class="sym">${safeText(x.symbol||"—")}</div><div class="name">${safeText(x.company_name||x.name||"")}</div></div><div class="score-wrap"><div class="score ${scoreTone(score)}">${fmt(score,0)}<small>/100</small></div><div class="score-track"><i style="width:${score}%"></i></div></div></div>
   <div class="price">$${fmt(x.price)} <span class="${cls}">${Number.isFinite(change)?(change>=0?"+":"")+fmt(change)+"%":"—"}</span></div>
   <div class="metrics-strip"><span>REL VOL <b>${vol==null?"—":fmt(vol,2)+"x"}</b></span><span>RSI <b>${rsi==null?"—":fmt(rsi,0)}</b></span><span>WEB <b>${inf.mentions?safeText(inf.mentions):"—"}</b></span></div>
   <div class="chips">${chips||'<span class="chip">Inga förklarande signaler returnerade</span>'}</div>
   ${catalystBlock(x)}
-  <div class="plan"><div><span>ENTRY</span><b>$${fmt(plan.entry)}</b></div><div><span>STOP</span><b>$${fmt(plan.stop_loss)}</b></div><div><span>TARGET 1</span><b>$${fmt(plan.target_1)}</b></div><div><span>R/R</span><b>${fmt(plan.risk_reward)}x</b></div></div></article>`;
+  <div class="plan"><div><span>ENTRY</span><b>${plan.entry==null?"—":"$"+fmt(plan.entry)}</b></div><div><span>STOP</span><b>${plan.stop_loss==null?"—":"$"+fmt(plan.stop_loss)}</b></div><div><span>TARGET 1</span><b>${plan.target_1==null?"—":"$"+fmt(plan.target_1)}</b></div><div><span>R/R</span><b>${plan.risk_reward==null?"—":fmt(plan.risk_reward)+"x"}</b></div></div>${planValid?"":"<div class=\"plan-note\">Handelsplan ej beräknad – tekniska data saknas eller är ofullständiga.</div>"}</article>`;
 }
 function discoverySummary(d){
   const x=d.discovery||{}, sources=Array.isArray(x.source_stats)?x.source_stats:[];
   const sourceHtml=sources.map(s=>`<div class="discovery-source ${s.status==="ok"?"ok":"err"}"><span>${safeText(s.source)}</span><b>${safeText(s.signals||0)}</b><small>${s.status==="ok"?`${safeText(s.articles_scanned||0)} artiklar`:"fel"}</small></div>`).join("");
-  return `<div class="discovery-box"><div class="discovery-head"><b>DISCOVERY RADAR</b><span>Upptäckt före ranking</span></div><div class="discovery-metrics"><div><span>WEBB-TICKERS</span><b>${safeText(x.fresh_web_symbols||0)}</b></div><div><span>NYHETS-TICKERS</span><b>${safeText(x.fresh_news_symbols||0)}</b></div><div><span>SMALL-CAPS</span><b>${safeText(x.small_cap_candidates||0)}</b></div><div><span>WEBB/INFLUENCER</span><b>${safeText(x.influencer_mentions||0)}</b></div></div><div class="discovery-title">Källor som faktiskt lästes</div><div class="discovery-sources">${sourceHtml||"<small>Inga källresultat ännu.</small>"}</div></div>`;
+  return `<div class="discovery-box"><div class="discovery-head"><b>DISCOVERY RADAR</b><span>Upptäckt före ranking</span></div><div class="discovery-metrics"><div><span>WEBB-TICKERS</span><b>${safeText(x.fresh_web_symbols||0)}</b></div><div><span>NYHETS-TICKERS</span><b>${safeText(x.fresh_news_symbols||0)}</b></div><div><span>SMALL-CAPS</span><b>${safeText(x.small_cap_candidates||0)}</b></div><div><span>WEBB/INFLUENCER</span><b>${safeText(x.influencer_mentions||0)}</b></div></div><div class="discovery-title">Datakvalitet</div><div class="discovery-quality"><span>Teknisk data: <b>${safeText(x.technical_data_available??"—")}</b></span><span>Saknas: <b>${safeText(x.technical_data_missing??"—")}</b></span><span>Giltiga handelsplaner: <b>${safeText(x.valid_trade_plans??"—")}</b></span></div><div class="discovery-title">Källor som faktiskt lästes</div><div class="discovery-sources">${sourceHtml||"<small>Inga källresultat ännu.</small>"}</div></div>`;
 }
 function activityRow(x){
   const date=new Date(Number(x.time)*1000), t=Number.isNaN(date.getTime())?"—":date.toLocaleTimeString("sv-SE",{hour:"2-digit",minute:"2-digit"});
