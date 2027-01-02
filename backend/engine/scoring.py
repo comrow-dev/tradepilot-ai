@@ -12,17 +12,27 @@ def score_candidate(c):
     news = c.get("catalysts", [])
     dt = c.get("daytrading", {})
     influencer = c.get("influencer", {})
-    catalyst_intelligence = c.get("catalyst_intelligence", {})
 
     pts = 0
     reasons = []
 
     change = n(c.get("change_pct"))
-    rvol = n(t.get("rvol20"))
-    rsi = n(t.get("rsi14"), 50)
+    rsi_raw = t.get("rsi14")
+    rvol_raw = t.get("rvol20")
+    atr_raw = t.get("atr14")
+    technical_available = (
+        t.get("available") is True
+        and rsi_raw is not None
+        and rvol_raw is not None
+        and atr_raw is not None
+        and n(atr_raw) > 0
+    )
+    # Missing indicators are unknown, not neutral readings.
+    rsi = n(rsi_raw, 0) if rsi_raw is not None else 0
+    rvol = n(rvol_raw, 0) if rvol_raw is not None else 0
     ret20 = n(t.get("return20_pct"))
     ret60 = n(t.get("return60_pct"))
-    atr = n(t.get("atr14"))
+    atr = n(atr_raw)
     price = n(c.get("price"))
 
     # Momentum – kort sikt väger tungt för små/micro caps.
@@ -159,18 +169,6 @@ def score_candidate(c):
         pts += 5
         reasons.append("positiv ROE")
 
-    # Verified catalyst intelligence. Keep weights modest; never score unconfigured political data.
-    insider_data = catalyst_intelligence.get("insider", {}) if isinstance(catalyst_intelligence, dict) else {}
-    if insider_data.get("verified_open_market_purchase"):
-        purchase_count = int(n(insider_data.get("purchase_count"), 0))
-        pts += min(6, 3 + max(0, purchase_count - 1))
-        reasons.append(f"{purchase_count} verifierat(e) öppna insiderköp senaste 90 dagarna")
-
-    contract_data = catalyst_intelligence.get("government_contracts", {}) if isinstance(catalyst_intelligence, dict) else {}
-    if contract_data.get("status") == "ok" and n(contract_data.get("count"), 0) > 0:
-        pts += 3
-        reasons.append("matchande amerikanskt myndighetskontrakt hittat (USAspending)")
-
     # Public influencer / web signal.
     influencer_sentiment = n(
         influencer.get("influencer_sentiment_score"),
@@ -253,6 +251,11 @@ def score_candidate(c):
     elif positive_confirmations >= 4:
         confidence += 5
 
+    if not technical_available:
+        pts -= 10
+        confidence -= 15
+        reasons.append("teknisk data saknas eller är ofullständig – ingen köpplan")
+
     confidence = max(0, min(100, confidence))
     score = max(0, min(100, pts + 50))
 
@@ -266,9 +269,9 @@ def score_candidate(c):
         risk = "HÖG"
 
     entry = price if price > 0 else None
-    stop = (price - 1.5 * atr) if entry and atr else None
-    target1 = (price + 3 * atr) if entry and atr else None
-    target2 = (price + 5 * atr) if entry and atr else None
+    stop = (price - 1.5 * atr) if technical_available and entry and atr else None
+    target1 = (price + 3 * atr) if technical_available and entry and atr else None
+    target2 = (price + 5 * atr) if technical_available and entry and atr else None
 
     rr = (
         (target1 - entry) / (entry - stop)
@@ -289,7 +292,9 @@ def score_candidate(c):
             "aktuell volym saknas eller är ogiltig – KÖPSETUP spärras"
         )
 
-    if (
+    if not technical_available:
+        signal = "AVVAKTA"
+    elif (
         score >= 70
         and confidence >= 60
         and rr
@@ -340,9 +345,7 @@ def score_candidate(c):
             "influencer_sentiment": round(influencer_sentiment, 3),
             "influencer_mentions": influencer_mentions,
             "influencer_sources": influencer_sources,
-            "insider_purchase_count_90d": int(n(insider_data.get("purchase_count"), 0)),
-            "government_contract_count": int(n(contract_data.get("count"), 0)),
-            "political_monitor_status": (catalyst_intelligence.get("political_trading") or {}).get("status", "not_configured"),
             "positive_confirmations": positive_confirmations,
+            "technical_available": technical_available,
         },
     }
