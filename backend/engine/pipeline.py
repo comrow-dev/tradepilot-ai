@@ -646,17 +646,45 @@ def scan_market(limit=25, universe_limit=None):
         reverse=True,
     )
 
-    source_stats = []
-    for meta in (
-        influencer_meta_first_pass,
-        influencer_meta_second_pass,
-    ):
-        source_stats.extend(meta.get("sources", []) if isinstance(meta, dict) else [])
-
+    # Merge the two web-discovery passes by source name. The same source can
+    # be scanned once for explicit tickers and again for company-name matches;
+    # show it once in the dashboard while retaining aggregate counters.
+    source_map = {}
+    for meta in (influencer_meta_first_pass, influencer_meta_second_pass):
+        rows = meta.get("sources", []) if isinstance(meta, dict) else []
+        for row in rows:
+            if not isinstance(row, dict):
+                continue
+            name = str(row.get("source") or "Okänd källa").strip()
+            key = name.casefold()
+            item = source_map.setdefault(key, {
+                "source": name, "signals": 0, "articles_scanned": 0,
+                "status": "error", "passes": 0, "errors": [],
+            })
+            item["signals"] += int(row.get("signals") or 0)
+            item["articles_scanned"] += int(row.get("articles_scanned") or 0)
+            item["passes"] += 1
+            if row.get("status") == "ok":
+                item["status"] = "ok"
+            elif row.get("error"):
+                item["errors"].append(str(row.get("error")))
+    source_stats = list(source_map.values())
     source_errors = [
-        x for x in source_stats
-        if x.get("status") == "error"
+        {"source": x["source"], "error": "; ".join(x["errors"])}
+        for x in source_stats if x.get("errors") and x.get("status") != "ok"
     ]
+
+    technical_available = sum(
+        1 for row in results
+        if isinstance(row.get("technical"), dict)
+        and row["technical"].get("available") is True
+    )
+    trade_plan_valid = sum(
+        1 for row in results
+        if isinstance(row.get("trade_plan"), dict)
+        and all(row["trade_plan"].get(k) is not None
+                for k in ("entry", "stop_loss", "target_1", "risk_reward"))
+    )
 
     return {
         "ok": True,
@@ -696,6 +724,17 @@ def scan_market(limit=25, universe_limit=None):
             }),
             "source_stats": source_stats,
             "source_errors": source_errors,
+            "source_count_unique": len(source_stats),
+            "technical_data_available": technical_available,
+            "technical_data_missing": len(results) - technical_available,
+            "valid_trade_plans": trade_plan_valid,
+            "invalid_trade_plans": len(results) - trade_plan_valid,
+        },
+        "data_quality": {
+            "technical_available": technical_available,
+            "technical_missing": len(results) - technical_available,
+            "valid_trade_plans": trade_plan_valid,
+            "invalid_trade_plans": len(results) - trade_plan_valid,
         },
         "rejected": rejected,
         "analysis_errors": analysis_errors[:25],
